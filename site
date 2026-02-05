@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2025-2026 Bahar Dönemi Ders Programı</title>
+    <style>
+        :root {
+            --primary-color: #2c3e50;
+            --accent-color: #3498db;
+            --bg-light: #f8f9fa;
+            --border-color: #dee2e6;
+            --text-color: #333;
+            --slot-height: 50px; /* Height for 1 hour */
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            height: 100vh;
+            color: var(--text-color);
+        }
+
+        /* Sidebar Styles */
+        #sidebar {
+            width: 350px;
+            background-color: white;
+            border-right: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            flex-shrink: 0;
+            overflow: hidden;
+        }
+
+        .sidebar-header {
+            padding: 20px;
+            background-color: var(--primary-color);
+            color: white;
+        }
+
+        .sidebar-header h2 {
+            margin: 0;
+            font-size: 1.2rem;
+        }
+
+        .search-box {
+            margin-top: 10px;
+            width: 100%;
+            padding: 8px;
+            border: none;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+
+        #course-list {
+            flex-grow: 1;
+            overflow-y: auto;
+            padding: 10px;
+        }
+
+        .course-item {
+            padding: 10px;
+            border-bottom: 1px solid var(--border-color);
+            cursor: pointer;
+            transition: background-color 0.2s;
+            display: flex;
+            align-items: center;
+            font-size: 0.9rem;
+        }
+
+        .course-item:hover {
+            background-color: #e9ecef;
+        }
+
+        .course-item.active {
+            background-color: #e3f2fd;
+            border-left: 4px solid var(--accent-color);
+        }
+
+        .course-code {
+            font-weight: bold;
+            min-width: 70px;
+        }
+
+        .course-name {
+            flex-grow: 1;
+            margin-left: 10px;
+        }
+
+        .course-section {
+            font-size: 0.8rem;
+            color: #666;
+            background: #eee;
+            padding: 2px 6px;
+            border-radius: 4px;
+            margin-left: 5px;
+        }
+
+        #unscheduled-list {
+            height: 150px;
+            border-top: 2px solid var(--border-color);
+            padding: 10px;
+            overflow-y: auto;
+            background-color: var(--bg-light);
+        }
+
+        .unscheduled-title {
+            font-size: 0.85rem;
+            font-weight: bold;
+            margin-bottom: 5px;
+            color: #666;
+        }
+
+        /* Calendar Styles */
+        #calendar-container {
+            flex-grow: 1;
+            overflow: auto;
+            position: relative;
+            background-color: white;
+        }
+
+        .week-grid {
+            display: grid;
+            grid-template-columns: 60px repeat(5, 1fr); /* Time col + 5 days */
+            min-width: 800px;
+            position: relative;
+        }
+
+        .day-header {
+            background-color: var(--bg-light);
+            padding: 10px;
+            text-align: center;
+            font-weight: bold;
+            border-bottom: 1px solid var(--border-color);
+            border-right: 1px solid var(--border-color);
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        .time-col {
+            border-right: 1px solid var(--border-color);
+            background-color: white;
+        }
+
+        .time-slot {
+            height: var(--slot-height);
+            border-bottom: 1px solid #f0f0f0;
+            font-size: 0.75rem;
+            color: #888;
+            text-align: right;
+            padding-right: 5px;
+            transform: translateY(-50%); /* Center time label on line */
+        }
+
+        .day-col {
+            border-right: 1px solid var(--border-color);
+            position: relative;
+            background-image: linear-gradient(to bottom, transparent 49px, #f0f0f0 50px);
+            background-size: 100% var(--slot-height);
+        }
+
+        /* Event Block Styles */
+        .event {
+            position: absolute;
+            width: 90%;
+            left: 5%;
+            border-radius: 4px;
+            padding: 4px;
+            box-sizing: border-box;
+            font-size: 0.75rem;
+            color: white;
+            overflow: hidden;
+            cursor: pointer;
+            box-shadow: 1px 1px 4px rgba(0,0,0,0.2);
+            transition: transform 0.1s, z-index 0.1s;
+        }
+
+        .event:hover {
+            z-index: 100 !important;
+            transform: scale(1.02);
+            box-shadow: 2px 2px 8px rgba(0,0,0,0.3);
+        }
+
+        .event-title {
+            font-weight: bold;
+            display: block;
+        }
+        
+        .event-info {
+            display: block;
+            font-size: 0.7rem;
+            opacity: 0.9;
+        }
+
+        /* Modal / Tooltip can be added here, but simple text is enough for now */
+    </style>
+</head>
+<body>
+
+<div id="sidebar">
+    <div class="sidebar-header">
+        <h2>Ders Programı</h2>
+        <input type="text" id="search" class="search-box" placeholder="Ders Ara (Örn: BYL 102)...">
+    </div>
+    <div id="course-list">
+        </div>
+    <div id="unscheduled-list">
+        <div class="unscheduled-title">Çevrimiçi / Saatsiz Dersler</div>
+        </div>
+</div>
+
+<div id="calendar-container">
+    <div class="week-grid" id="week-grid">
+        <div class="day-header">Saat</div>
+        <div class="day-header">Pazartesi</div>
+        <div class="day-header">Salı</div>
+        <div class="day-header">Çarşamba</div>
+        <div class="day-header">Perşembe</div>
+        <div class="day-header">Cuma</div>
+
+        <div class="time-col" id="time-col">
+            </div>
+
+        <div class="day-col" id="day-0"></div> <div class="day-col" id="day-1"></div> <div class="day-col" id="day-2"></div> <div class="day-col" id="day-3"></div> <div class="day-col" id="day-4"></div> </div>
+</div>
+
+<script>
+    // --- Data Parsing ---
+    // Mapping days to 0-4 (Mon-Fri)
+    const dayMap = {
+        "Pazt": 0, "Pazartesi": 0,
+        "Salı": 1,
+        "Çarş": 2, "Çarşamba": 2,
+        "Perş": 3, "Perşembe": 3,
+        "Cuma": 4
+    };
+
+    // Helper to generate color based on course code
+    function stringToColor(str) {
+        let hash = 0;
+        for (let i = 0; i < str.length; i++) {
+            hash = str.charCodeAt(i) + ((hash << 5) - hash);
+        }
+        const c = (hash & 0x00FFFFFF).toString(16).toUpperCase();
+        return '#' + "00000".substring(0, 6 - c.length) + c;
+    }
+
+    // Raw Data extracted from PDF content
+    const rawCourses = [
+        { code: "ING 128", name: "Temel İngilizce II", sec: "1", sched: "Uzaktan Eğitim" },
+        { code: "TKD 104", name: "Türk Dili 2", sec: "19", sched: "Salı, 14.40-16.30 (Uzaktan)" },
+        { code: "KİM 158", name: "Kimya 2", sec: "1", sched: "Cuma, 12.40-14.30" },
+        { code: "KİM 158", name: "Kimya 2", sec: "2", sched: "Cuma, 12.40-14.30" },
+        { code: "BYL 102", name: "Genel Biyoloji 2", sec: "1", sched: "Pazt. 13.40-15.30; Salı 11.40-13.30" },
+        { code: "BYL 102", name: "Genel Biyoloji 2", sec: "2", sched: "Pazt. 13.40-15.30; Salı 12.40-14.30" },
+        { code: "BYL 104", name: "Biyolojide Uygulamalar 2", sec: "1", sched: "Perş. 13.40-16.30" },
+        { code: "BYL 104", name: "Biyolojide Uygulamalar 2", sec: "2", sched: "Perş. 13.40-16.30" },
+        { code: "BYL 104", name: "Biyolojide Uygulamalar 2", sec: "3", sched: "Perş. 12.40-15.30" },
+        { code: "BEB 650", name: "Temel Bilgi Tek.", sec: "", sched: "Uzaktan (Asenkron)" },
+        { code: "JEO 100", name: "Genel Jeoloji", sec: "1", sched: "Çarş. 13.40-16.30" },
+        { code: "BYL 118", name: "Çevre Biyolojisi 2", sec: "1", sched: "Cuma 09.40-11.30" },
+        { code: "BYL 118", name: "Çevre Biyolojisi 2", sec: "2", sched: "Cuma 09.40-11.30" },
+        { code: "BYL 122", name: "Fitoekoturizm", sec: "1", sched: "Pazt. 09.40-11.30; Salı 08.40-11.30" },
+        { code: "BYL 124", name: "Kültürel Entomoloji", sec: "1", sched: "Çarş. 11.40-13.30" },
+        { code: "MAT 146", name: "Matematik", sec: "6", sched: "Perş. 09.40-12.30" },
+        { code: "BYL 112", name: "Modern Biyoloji", sec: "1", sched: "Çarş. 13.40-16.30" },
+        { code: "BYL 112", name: "Modern Biyoloji", sec: "2", sched: "Çarş. 13.40-16.30" },
+        { code: "AIT 204", name: "Atatürk İlke ve İnk.", sec: "40", sched: "Salı, 14.40-16.30" },
+        { code: "BYL 206", name: "Sistematik Botanik 2", sec: "1", sched: "Çarş. 08.40-10.30; Çarş. 10.40-12.30" },
+        { code: "BYL 206", name: "Sistematik Botanik 2", sec: "2", sched: "Çarş. 08.40-10.30; Çarş. 10.40-12.30" },
+        { code: "BYL 206", name: "Sistematik Botanik 2", sec: "3", sched: "Çarş. 08.40-10.30; Çarş. 10.40-12.30" },
+        { code: "BYL 208", name: "Hayvan Histolojisi", sec: "1", sched: "Pazt. 13.40-15.30; Salı 08.40-11.30" },
+        { code: "BYL 208", name: "Hayvan Histolojisi", sec: "2", sched: "Pazt. 13.40-15.30; Salı 08.40-11.30" },
+        { code: "BYL 208", name: "Hayvan Histolojisi", sec: "3", sched: "Pazt. 13.40-15.30; Salı 08.40-11.30" },
+        { code: "BYL 210", name: "Omurgalılar Biyolojisi", sec: "1", sched: "Pazt. 08.40-10.30; Pazt. 10.40-12.30" },
+        { code: "BYL 210", name: "Omurgalılar Biyolojisi", sec: "2", sched: "Pazt. 08.40-10.30; Pazt. 10.40-12.30" },
+        { code: "BYL 210", name: "Omurgalılar Biyolojisi", sec: "3", sched: "Pazt. 08.40-10.30; Pazt. 10.40-12.30" },
+        { code: "BYL 214", name: "Genel Mikrobiyoloji 2", sec: "1", sched: "Perş. 09.40-12.30; Çarş. 14.40-16.30" },
+        { code: "BYL 214", name: "Genel Mikrobiyoloji 2", sec: "2", sched: "Perş. 09.40-12.30; Çarş. 14.40-16.30" },
+        { code: "BYL 214", name: "Genel Mikrobiyoloji 2", sec: "3", sched: "Perş. 09.40-12.30; Çarş. 14.40-16.30" },
+        { code: "BYL 223", name: "İş Sağ. ve Güv. 2", sec: "1", sched: "Salı 11.40-12.30" },
+        { code: "BYL 223", name: "İş Sağ. ve Güv. 2", sec: "2", sched: "Salı 11.40-12.30" },
+        { code: "ING 238", name: "İngilizce", sec: "", sched: "Cuma 09.40-12.30" },
+        { code: "IST 298", name: "Veri Analizi", sec: "2", sched: "Perş. 14.40-16.30" },
+        { code: "BYL 212", name: "Bitki Anatomisi", sec: "1", sched: "Salı 12.40-14.30; Cuma 13.40-15.30" },
+        { code: "BYL 236", name: "Limnoloji", sec: "1", sched: "Cuma 08.40-10.30; Cuma 10.40-12.30" },
+        { code: "BYL 238", name: "Arılar ve Polinasyon", sec: "1", sched: "Salı 12.40-14.30; Cuma 13.40-15.30" },
+        { code: "BYL 240", name: "Protozooloji", sec: "1", sched: "Perş. 13.40-15.30; Çarş. 12.40-14.30" },
+        { code: "BYL 242", name: "İnsan Ekolojisi", sec: "1", sched: "Perş. 12.40-14.30" },
+        { code: "KİM 250", name: "Organik Kimya", sec: "1", sched: "Cuma 09.40-12.30" },
+        { code: "BYL 302", name: "Biyokimya 2", sec: "1", sched: "Çarş. 13.40-16.30" },
+        { code: "BYL 302", name: "Biyokimya 2", sec: "2", sched: "Çarş. 12.40-15.30" },
+        { code: "BYL 304", name: "Moleküler Genetik", sec: "1", sched: "Salı 08.40-11.30; Salı 13.40-16.30" },
+        { code: "BYL 304", name: "Moleküler Genetik", sec: "2", sched: "Salı 08.40-11.30; Salı 13.40-16.30" },
+        { code: "BYL 304", name: "Moleküler Genetik", sec: "3", sched: "Salı 09.40-12.30; Salı 13.40-16.30" },
+        { code: "BYL 306", name: "Hayvan Fizyolojisi 2", sec: "1", sched: "Pazt. 08.40-11.30; Perş. 13.40-16.30" },
+        { code: "BYL 306", name: "Hayvan Fizyolojisi 2", sec: "2", sched: "Pazt. 08.40-11.30; Perş. 13.40-16.30" },
+        { code: "BYL 306", name: "Hayvan Fizyolojisi 2", sec: "3", sched: "Pazt. 09.40-12.30; Perş. 13.40-16.30" },
+        { code: "BYL 312", name: "Bitki Fizyolojisi 2", sec: "1", sched: "Cuma 08.40-10.30" },
+        { code: "BYL 312", name: "Bitki Fizyolojisi 2", sec: "2", sched: "Cuma 09.40-11.30" },
+        { code: "BYL 310", name: "Biyolojide Seçme Konular", sec: "1", sched: "Salı 11.40-13.30" },
+        { code: "BYL 314", name: "Tatlısu Balıkçılığı", sec: "1", sched: "Çarş. 10.40-12.30; Çarş. 08.40-10.30" },
+        { code: "BYL 320", name: "Biyoteknolojiye Giriş", sec: "1", sched: "Çarş. 09.40-11.30" },
+        { code: "BYL 328", name: "Probiyotikler", sec: "1", sched: "Pazt. 11.40-13.30; Pazt. 13.40-16.30" },
+        { code: "BYL 330", name: "Omurgasız Hayvan Yet.", sec: "1", sched: "Cuma 11.40-13.30; Cuma 13.40-15.30" },
+        { code: "BYL 334", name: "Deney Hayvanları", sec: "1", sched: "Cuma 11.40-12.30; Cuma 12.40-16.30" },
+        { code: "BYL 336", name: "Hastalık Etkeni Böcekler", sec: "1", sched: "Perş. 11.40-13.30; Perş. 08.40-10.30" },
+        { code: "BYL 338", name: "Tıbbi Parazitoloji", sec: "1", sched: "Çarş. 10.40-12.30; Çarş. 08.40-10.30" },
+        { code: "BYL 348", name: "Organ Histolojisi", sec: "1", sched: "Perş. 10.40-12.30; Perş. 08.40-10.30" },
+        { code: "BYL 352", name: "DNA Onarımı", sec: "1", sched: "Pazt. 13.40-15.30" },
+        { code: "BYL 402", name: "Bitki Ekolojisi", sec: "1", sched: "Pazt. 11.40-13.30; Pazt 13.40-16.30" },
+        { code: "BYL 402", name: "Bitki Ekolojisi", sec: "2", sched: "Pazt. 11.40-13.30; Pazt 13.40-16.30" },
+        { code: "BYL 402", name: "Bitki Ekolojisi", sec: "3", sched: "Pazt. 11.40-13.30; Pazt 13.40-16.30" },
+        { code: "BYL 404", name: "Entomoloji", sec: "1", sched: "Salı 08.40-11.30; Salı 13.40-16.30" },
+        { code: "BYL 404", name: "Entomoloji", sec: "2", sched: "Salı 08.40-11.30; Salı 13.40-16.30" },
+        { code: "BYL 404", name: "Entomoloji", sec: "3", sched: "Salı 08.40-11.30; Salı 13.40-16.30" },
+        { code: "BYL 408", name: "Deneysel Biyokimya 2", sec: "1", sched: "Perş. 08.40-09.30; Perş. 09.40-12.30" },
+        { code: "BYL 408", name: "Deneysel Biyokimya 2", sec: "2", sched: "Perş. 08.40-09.30; Perş. 09.40-12.30" },
+        { code: "BYL 408", name: "Deneysel Biyokimya 2", sec: "3", sched: "Perş. 08.40-09.30; Perş. 09.40-12.30" },
+        { code: "BYL 422", name: "Ekoloji", sec: "1", sched: "Çarş. 08.40-11.30; Çarş. 13.40-16.30" },
+        { code: "BYL 422", name: "Ekoloji", sec: "2", sched: "Çarş. 08.40-11.30; Çarş. 13.40-16.30" },
+        { code: "BYL 422", name: "Ekoloji", sec: "3", sched: "Çarş. 09.40-12.30; Çarş. 13.40-16.30" },
+        { code: "BYL 406", name: "Biyoetik", sec: "1", sched: "Salı 11.40-13.30" },
+        { code: "BYL 410", name: "Hücre Fizyolojisi", sec: "1", sched: "Çarş. 11.40-13.30" },
+        { code: "BYL 412", name: "Biyo. Seçme Konular", sec: "1", sched: "Çarş. 11.40-13.30" },
+        { code: "BYL 432", name: "Immunobiyoloji", sec: "1", sched: "Pazt. 08.40-11.30" },
+        { code: "BYL 434", name: "Adli Entomoloji", sec: "1", sched: "Perş. 14.40-16.30; Cuma 13.40-16.30" },
+        { code: "BYL 436", name: "Biyometri", sec: "1", sched: "Cuma 13.40-16.30" },
+        { code: "BYL 438", name: "Biyomedikal Tek. Giriş", sec: "1", sched: "Cuma 09.40-11.30" },
+        { code: "BYL 440", name: "Çevresel Etki Değ.", sec: "1", sched: "Salı 11.40-13.30; Cuma 08.40-11.30" },
+        { code: "BYL 442", name: "Mikrobiyal Teknoloji", sec: "1", sched: "Perş. 12.40-14.30; Cuma 08.40-12.30" },
+        { code: "BYL 444", name: "Yaşam Öyküsü Kar. Gen.", sec: "1", sched: "Cuma 13.40-16.30" },
+        { code: "BYL 446", name: "Ornitoloji", sec: "1", sched: "Perş. 12.40-14.30; Perş. 14.40-16.30" },
+        { code: "SEC 570", name: "Bitkisel Üretim Arılar", sec: "1", sched: "Salı 09.40-11.30" },
+        { code: "SEC 571", name: "Arı ve Arı Ürünleri", sec: "1", sched: "Pazt. 11.40-13.30" },
+        { code: "SEC 571", name: "Arı ve Arı Ürünleri", sec: "2", sched: "Salı 14.40-16.30" }
+    ];
+
+    // Processing Logic
+    function parseTime(timeStr) {
+        // Expected format: "13.40"
+        const [h, m] = timeStr.split('.').map(Number);
+        return h + (m/60);
+    }
+
+    function parseSchedule(scheduleStr) {
+        if (!scheduleStr || scheduleStr.includes("Uzaktan") || scheduleStr.includes("Staj") || scheduleStr.includes("Asenkron")) {
+            return null; // Handle separately
+        }
+        
+        const parts = scheduleStr.split(';');
+        const blocks = [];
+
+        parts.forEach(part => {
+            // Regex to find Day and Time Range. e.g. "Pazt. 13.40-15.30"
+            // Handles "Pazt", "Salı", etc.
+            const dayMatch = part.match(/(Pazt|Pazartesi|Salı|Çarş|Çarşamba|Perş|Perşembe|Cuma)/i);
+            const timeMatch = part.match(/(\d{2}\.\d{2})\s*-\s*(\d{2}\.\d{2})/);
+
+            if (dayMatch && timeMatch) {
+                let dayKey = dayMatch[0].replace('.', '');
+                // Normalization
+                if(dayKey === "Pazt") dayKey = "Pazt"; 
+                
+                blocks.push({
+                    day: dayMap[dayKey] !== undefined ? dayMap[dayKey] : dayMap[Object.keys(dayMap).find(k => k.startsWith(dayKey))],
+                    start: parseTime(timeMatch[1]),
+                    end: parseTime(timeMatch[2]),
+                    raw: part.trim()
+                });
+            }
+        });
+        return blocks.length > 0 ? blocks : null;
+    }
+
+    const courses = rawCourses.map(c => ({
+        ...c,
+        id: `${c.code}-${c.sec}`,
+        color: stringToColor(c.code),
+        blocks: parseSchedule(c.sched)
+    }));
+
+    // --- DOM Elements ---
+    const courseListEl = document.getElementById('course-list');
+    const unscheduledListEl = document.getElementById('unscheduled-list');
+    const searchInput = document.getElementById('search');
+
+    // --- State ---
+    const selectedCourses = new Set();
+
+    // --- Initialization ---
+    // Render Sidebar
+    function renderSidebar(filter = "") {
+        courseListEl.innerHTML = "";
+        unscheduledListEl.innerHTML = '<div class="unscheduled-title">Çevrimiçi / Saatsiz Dersler</div>';
+
+        courses.forEach(course => {
+            if (filter && !course.code.toLowerCase().includes(filter) && !course.name.toLowerCase().includes(filter)) return;
+
+            const item = document.createElement('div');
+            item.className = 'course-item';
+            item.onclick = () => toggleCourse(course);
+            if(selectedCourses.has(course.id)) item.classList.add('active');
+
+            item.innerHTML = `
+                <div class="course-code" style="color:${course.color}">${course.code}</div>
+                <div class="course-name">
+                    ${course.name}
+                    ${course.sec ? `<span class="course-section">Şube ${course.sec}</span>` : ''}
+                </div>
+            `;
+
+            if (course.blocks) {
+                courseListEl.appendChild(item);
+            } else {
+                // Add to unscheduled list if it matches filter or no filter
+                unscheduledListEl.appendChild(item);
+            }
+        });
+    }
+
+    // Render Time Column
+    const startHour = 8;
+    const endHour = 18;
+    const slotHeight = 50; // px
+    const timeCol = document.getElementById('time-col');
+
+    for (let h = startHour; h < endHour; h++) {
+        const div = document.createElement('div');
+        div.className = 'time-slot';
+        div.style.top = `${(h - startHour) * slotHeight}px`;
+        div.innerText = `${h}:00`;
+        timeCol.appendChild(div);
+    }
+
+    // Toggle Logic
+    function toggleCourse(course) {
+        if (selectedCourses.has(course.id)) {
+            selectedCourses.delete(course.id);
+        } else {
+            // Optional: Auto-remove other sections of same course?
+            // For now, let user manage conflicts.
+            selectedCourses.add(course.id);
+        }
+        renderSidebar(searchInput.value.toLowerCase());
+        renderCalendar();
+    }
+
+    // Render Calendar
+    function renderCalendar() {
+        // Clear previous events
+        for(let i=0; i<5; i++) {
+            document.getElementById(`day-${i}`).innerHTML = "";
+        }
+
+        courses.forEach(course => {
+            if (!selectedCourses.has(course.id) || !course.blocks) return;
+
+            course.blocks.forEach(block => {
+                if (block.day === undefined) return;
+
+                const dayCol = document.getElementById(`day-${block.day}`);
+                const el = document.createElement('div');
+                el.className = 'event';
+                
+                // Calculate position
+                const top = (block.start - startHour) * slotHeight;
+                const height = (block.end - block.start) * slotHeight;
+
+                el.style.top = `${top}px`;
+                el.style.height = `${height}px`;
+                el.style.backgroundColor = course.color;
+                
+                // Add opacity to handle overlaps slightly better visually
+                el.style.backgroundColor = hexToRgba(course.color, 0.9);
+
+                el.innerHTML = `
+                    <span class="event-title">${course.code}</span>
+                    <span class="event-info">${course.name.substring(0, 15)}... (Şb:${course.sec})</span>
+                    <span class="event-info">${formatTime(block.start)} - ${formatTime(block.end)}</span>
+                `;
+
+                dayCol.appendChild(el);
+            });
+        });
+    }
+
+    // Helpers
+    function hexToRgba(hex, alpha) {
+        const r = parseInt(hex.slice(1, 3), 16);
+        const g = parseInt(hex.slice(3, 5), 16);
+        const b = parseInt(hex.slice(5, 7), 16);
+        return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    }
+
+    function formatTime(decimalTime) {
+        const h = Math.floor(decimalTime);
+        const m = Math.round((decimalTime - h) * 60);
+        return `${h}:${m < 10 ? '0'+m : m}`;
+    }
+
+    // Search Listener
+    searchInput.addEventListener('input', (e) => {
+        renderSidebar(e.target.value.toLowerCase());
+    });
+
+    // Initial Render
+    renderSidebar();
+
+</script>
+
+</body>
+</html>
